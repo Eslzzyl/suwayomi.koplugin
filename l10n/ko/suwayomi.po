@@ -720,6 +720,9 @@ msgstr ""
 msgid "Download unread (up to 50)"
 msgstr ""
 
+msgid "Download verified."
+msgstr ""
+
 msgid "Downloaded"
 msgstr ""
 

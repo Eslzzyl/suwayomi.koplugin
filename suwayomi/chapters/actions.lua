@@ -70,6 +70,12 @@ function Methods:verifyChapterDownload(manga, chapter, open_when_valid, options)
     if not downloaded or not chapter_path then
         return blocked(I18n.t("Download the chapter first."))
     end
+    local failed = not reader and not open_when_valid and not mutation_allowed and queue.findPersistentJob
+        and queue:findPersistentJob(queue:getKey(manga, chapter), "failed")
+    local recover = failed and not manga.local_only and not chapter.local_only
+        and manga.endpoint_scope and manga.endpoint_scope == SuwayomiSettings:normalizeEndpointScope(SuwayomiSettings:load().server_url)
+        and failed.manga and failed.manga.endpoint_scope == manga.endpoint_scope
+        and failed.progress and failed.progress.path == chapter_path
     local Archive = reader and require("suwayomi/downloads/archive")
     local identity = Archive and Archive.identity(chapter_path)
     if reader and not identity then return blocked(I18n.t("Could not verify download")) end
@@ -78,7 +84,7 @@ function Methods:verifyChapterDownload(manga, chapter, open_when_valid, options)
         return not self.suwayomi_host_retired
             and self.chapter_archive_request == request
             and (not context_current or context_current())
-            and self:canMutateChapterArchive(manga, chapter) == mutation_allowed
+            and (recover or self:canMutateChapterArchive(manga, chapter) == mutation_allowed)
             and (reader or not self.isChapterInCurrentContext or self:isChapterInCurrentContext(manga, chapter))
             and self:getChapterPath(manga, chapter) == chapter_path
             and (not reader or (require("apps/reader/readerui").instance == reader
@@ -104,7 +110,7 @@ function Methods:verifyChapterDownload(manga, chapter, open_when_valid, options)
             if reader then
                 blocked(result.state == "damaged" and I18n.t("The next chapter archive is damaged.")
                     or I18n.t("The next chapter could not be verified. This does not mean it is damaged."))
-            elseif not mutation_allowed then
+            elseif not mutation_allowed and not recover then
                 self:showMessage(result.error or I18n.t("Could not verify download"))
             else
                 self:showChapterDownloadError(manga, chapter)
@@ -112,6 +118,7 @@ function Methods:verifyChapterDownload(manga, chapter, open_when_valid, options)
             return
         end
         if not open_when_valid then
+            self:showMessage(I18n.t("Download verified."))
             return
         end
         local ok, ReaderUI = pcall(require, "apps/reader/readerui")
@@ -153,7 +160,8 @@ function Methods:verifyChapterDownload(manga, chapter, open_when_valid, options)
         else
             ReaderUI:showReader(chapter_path)
         end
-    end, { is_current = is_current, read_only = reader ~= nil or not mutation_allowed })
+    end, { is_current = is_current, read_only = reader ~= nil or (not mutation_allowed and not recover),
+        recover = recover == true })
     if not accepted then
         blocked(StatusFormatter.formatVerificationStartError(err))
     end

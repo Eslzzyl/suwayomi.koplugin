@@ -837,6 +837,10 @@ msgstr "Сначала скачайте главу."
 msgid "Download unread (up to 50)"
 msgstr "Скачать непрочитанные (до 50)"
 
+#, fuzzy
+msgid "Download verified."
+msgstr "Скачано"
+
 msgid "Downloaded"
 msgstr "Скачано"
 

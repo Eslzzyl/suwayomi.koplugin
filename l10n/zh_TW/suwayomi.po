@@ -726,6 +726,9 @@ msgstr ""
 msgid "Download unread (up to 50)"
 msgstr ""
 
+msgid "Download verified."
+msgstr "下載檔案驗證通過。"
+
 msgid "Downloaded"
 msgstr ""
 

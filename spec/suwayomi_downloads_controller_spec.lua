@@ -503,6 +503,23 @@ describe("suwayomi/downloads/controller", function()
         assert.is_nil(plugin.current_chapter_context)
     end)
 
+    it("reports successful verification in Downloads", function()
+        local job = {
+            key = "m1:c1", state = "failed",
+            manga = { id = "m1" }, chapter = { id = "c1" },
+            progress = { archive_state = "unverified", path = "/books/chapter.cbz" },
+        }
+        local complete
+        local queue = {
+            snapshot = { active = {}, queued = {}, failed = { job } },
+            verifyArchive = function(_, _, _, _, callback) complete = callback; return true end,
+        }
+        local plugin, state = installController({ queue = queue })
+        assert.is_true(plugin:verifyDownloadJob(job))
+        complete({ state = "valid" })
+        assert.are.same({ "Download verified." }, state.messages)
+    end)
+
     it("shows verification persistence feedback once without substituting an archive error", function()
         local job = {
             key = "m1:c1", state = "failed", download_directory = "/original",

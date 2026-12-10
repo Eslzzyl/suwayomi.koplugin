@@ -158,6 +158,7 @@ function Service:commitCompletion(job, path)
             if doc.download_queue ~= nil and type(doc.download_queue) ~= "table" then
                 error("unsupported_download_queue", 0)
             end
+            local recovery_job
             local jobs, remove_indexes = doc.download_queue or {}, {}
             for index, stored in pairs(jobs) do
                 if type(stored) == "table" and stored.key == key then
@@ -165,7 +166,36 @@ function Service:commitCompletion(job, path)
                         or type(index) ~= "number" or index < 1 or index ~= math.floor(index) then
                         error("download_job_replaced_or_unsupported", 0)
                     end
+                    if verification and job.recover then
+                        if stored.state ~= "failed" or not stored.manga or not stored.chapter
+                            or tostring(stored.manga.id) ~= tostring(job.manga.id)
+                            or tostring(stored.chapter.id) ~= tostring(job.chapter.id)
+                            or not job.manga.endpoint_scope or stored.manga.endpoint_scope ~= job.manga.endpoint_scope
+                            or self.settings:normalizeEndpointScope(self.settings:load().server_url) ~= job.manga.endpoint_scope
+                            or not stored.progress or stored.progress.path ~= path or recovery_job then
+                            error("download_association_changed", 0)
+                        end
+                        recovery_job = stored
+                    end
                     remove_indexes[#remove_indexes + 1] = index
+                end
+            end
+            if verification and job.recover then
+                if not recovery_job then error("download_association_changed", 0) end
+                local existing = type(doc.chapter_ledger) == "table" and doc.chapter_ledger[key]
+                if existing and (existing.endpoint_scope ~= job.manga.endpoint_scope
+                    or (existing.path and existing.path ~= path)) then
+                    error("download_association_changed", 0)
+                end
+                for _, records in ipairs({ doc.chapter_ledger or {}, doc.reader_return_contexts or {} }) do
+                    for _, record in pairs(records) do
+                        if type(record) == "table" and record.path == path
+                            and (record.endpoint_scope ~= job.manga.endpoint_scope
+                                or tostring(record.manga_id) ~= tostring(job.manga.id)
+                                or tostring(record.chapter_id) ~= tostring(job.chapter.id)) then
+                            error("download_association_changed", 0)
+                        end
+                    end
                 end
             end
             if type(doc.chapter_ledger) ~= "table" then doc.chapter_ledger = {} end
@@ -173,7 +203,7 @@ function Service:commitCompletion(job, path)
             entry.manga_id, entry.chapter_id = tostring(job.manga.id or ""), tostring(job.chapter.id or "")
             entry.manga_title, entry.chapter_name = job.manga.title, job.chapter.name
             entry.path = path
-            if not verification then
+            if not verification or job.recover then
                 entry.endpoint_scope = self.settings:normalizeEndpointScope(job.manga.endpoint_scope)
             elseif not doc.chapter_ledger[key] then
                 local recorded = type(doc.reader_return_contexts) == "table" and doc.reader_return_contexts[path]
@@ -191,7 +221,7 @@ function Service:commitCompletion(job, path)
             context.manga_id, context.manga_title = entry.manga_id, entry.manga_title
             context.chapter_id, context.chapter_name = entry.chapter_id, entry.chapter_name
             context.in_library, context.source = job.manga.in_library, copy(job.manga.source)
-            if not verification then context.endpoint_scope = entry.endpoint_scope end
+            if not verification or job.recover then context.endpoint_scope = entry.endpoint_scope end
             doc.reader_return_contexts[path] = context
             -- Inspection observes an existing archive; it never publishes a
             -- new generation or supersedes an accepted archive-only request.

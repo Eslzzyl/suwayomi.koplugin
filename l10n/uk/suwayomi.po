@@ -848,6 +848,10 @@ msgstr "Спочатку завантажте розділ."
 msgid "Download unread (up to 50)"
 msgstr "Завантажити непрочитані (до 50)"
 
+#, fuzzy
+msgid "Download verified."
+msgstr "Завантажено"
+
 msgid "Downloaded"
 msgstr "Завантажено"
 

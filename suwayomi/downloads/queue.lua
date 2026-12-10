@@ -857,6 +857,17 @@ function DownloadQueue:pollVerification()
             if ok then
                 if active.read_only then
                     ok = true
+                elseif active.recover and result.state ~= "valid" then
+                    local stored = self:findPersistentJob(active.key, "failed")
+                    if not stored or not stored.manga or stored.manga.endpoint_scope ~= active.manga.endpoint_scope
+                        or stored.archive_generation ~= active.archive_generation
+                        or not stored.progress or stored.progress.path ~= active.path then
+                        ok, err = nil, "download_association_changed"
+                    else
+                        stored.progress.archive_state, stored.progress.identity = result.state, result.identity
+                        stored.progress.error = result.error
+                        ok, err = self:upsertPersistentJob(stored)
+                    end
                 elseif result.state == "valid" then
                     ok, err = self:commitChapterCompletion(active, active.path)
                 else
@@ -926,7 +937,7 @@ function DownloadQueue:verifyArchive(manga, chapter, path, callback, options)
         provenance = stored and stored.provenance,
         identity = Archive.identity(path), callback = callback,
         is_current = options and options.is_current, started_at = self.now(),
-        read_only = read_only,
+        read_only = read_only, recover = options and options.recover == true,
         result_path = SubprocessJob.buildResultPath("verify_" .. attempt_id),
     }
     self.verification = active

@@ -1441,6 +1441,71 @@ describe("process-owned download navigation", function()
         assert.are.equal("keep backup", read(path .. ".sdr/metadata.lua.old"))
     end)
 
+    for _, scenario in ipairs({ "valid", "damaged", "foreign", "changed" }) do
+        it("verifies a failed download association with " .. scenario .. " archive ownership", function()
+            local plugin = manualHost(0)
+            local path = directory .. "/c1.cbz"
+            assert(settings:saveReaderReturnContexts({}))
+            if scenario == "damaged" then
+                write(path, "damaged archive")
+            else
+                local writer = require("spec/support/native_archiver").Writer:new()
+                files[path] = true
+                assert(writer:open(path, "zip"))
+                assert(writer:addFileFromMemory("1.png", "test page"))
+                assert(writer:close())
+            end
+            local queue = plugin:getDownloadQueue()
+            local job_manga = scenario == "foreign"
+                and { id = manga.id, title = manga.title, endpoint_scope = "https://foreign.example" } or manga
+            local job = queue:buildPersistentJob(job_manga, chapters[1], directory, "failed", {
+                progress = { state = "failed", path = path, error = "Archive missing" },
+            })
+            assert(queue:upsertPersistentJob(job))
+            local displayed_error
+            plugin.showChapterDownloadError = function() displayed_error = true end
+            plugin:setCurrentMangaChapterContext(manga, chapters)
+            assert.is_false(plugin:canMutateChapterArchive(manga, chapters[1]))
+            assert(plugin:performChapterAction(manga, chapters[1], "verify_download"))
+            local worker = workers[#workers]
+            local native = require("spec/support/native_archiver")
+            local previous_archiver, previous_headers = package.loaded["ffi/archiver"], package.loaded["ffi/libarchive_h"]
+            local restore = native.install()
+            local ran, err = pcall(worker.callback)
+            restore()
+            package.loaded["ffi/archiver"], package.loaded["ffi/libarchive_h"] = previous_archiver, previous_headers
+            assert.is_true(ran, err)
+            if scenario == "changed" then
+                local updated = settings:loadDownloadQueue()
+                updated[1].progress.path = directory .. "/other.cbz"
+                assert(settings:saveDownloadQueue(updated))
+            end
+            worker.alive = false
+            advance(0)
+            if scenario == "valid" then
+                local entry = assert(settings:loadChapterLedger()["m1:c1"])
+                assert.are.equal(path, entry.path)
+                assert.are.equal(manga.endpoint_scope, entry.endpoint_scope)
+                assert.is_nil(queue:findPersistentJob("m1:c1", "failed"))
+                assert.is_true(plugin:canMutateChapterArchive(manga, chapters[1]))
+                assert.are.equal("Download verified.", plugin.manual_messages[#plugin.manual_messages])
+                plugin.getSelectedChapters = function() return { chapters[1] } end
+                plugin.showBulkActionConfirmation = function(_, _, _, confirm) confirm() end
+                assert.is_true(plugin:performBulkChapterAction("delete_selected"))
+                assert.is_nil(read(path))
+            else
+                assert.is_nil(settings:loadChapterLedger()["m1:c1"])
+                assert.is_not_nil(queue:findPersistentJob("m1:c1", "failed"))
+                assert.is_false(plugin:canMutateChapterArchive(manga, chapters[1]))
+                if scenario == "damaged" then
+                    assert.is_true(displayed_error)
+                    assert.are.equal("damaged", queue:findPersistentJob("m1:c1", "failed").progress.archive_state)
+                end
+            end
+            if scenario ~= "valid" then assert.is_not_nil(read(path)) end
+        end)
+    end
+
     it("preserves recorded origin while verifying archives without publishing deletion authority", function()
         local plugin, owner = manualHost(0, true)
         local path = directory .. "/c1.cbz"

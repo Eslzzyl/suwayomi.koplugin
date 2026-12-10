@@ -89,7 +89,7 @@ Your device still needs to connect to copy chapters. Plugin **Auto-download** an
 - **Plugin missing?** Check that its folder is named `suwayomi.koplugin`, then restart KOReader.
 - **Can't connect?** Check that the server is running and reachable from your device, and verify your URL and credentials.
 - **Source missing?** Install or update its extension from **Browse**. Check **Show NSFW sources** in Browse settings if relevant.
-- **Download failed?** Open **Downloads** and tap the failed entry for details or to retry. For an archive warning, use **Verify download**; use **Redownload** if it reports damage.
+- **Download failed?** Open **Downloads** and tap the failed entry for details or to retry. Use **Verify download** to check an existing file; when its failed download record identifies the same chapter and server, a successful check restores the chapter's downloaded status. Use **Redownload** if it reports damage.
 
 Still stuck? [Open an issue](https://github.com/LK4D4/suwayomi.koplugin/issues). Include your KOReader and Suwayomi versions and what happened, but leave out credentials and private library details.
 

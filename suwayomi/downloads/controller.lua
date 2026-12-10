@@ -217,6 +217,8 @@ function Methods:verifyDownloadJob(job, is_current)
             self:refreshDownloadsMenu()
             if result.state ~= "valid" then
                 self:showDownloadJobError(current, is_current)
+            else
+                self:showMessage(I18n.t("Download verified."))
             end
         end, { is_current = live })
     if not accepted then
